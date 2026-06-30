@@ -4,7 +4,9 @@ import { useState, useEffect, useRef } from "react";
 import { 
   calculateTextHash, 
   calculateShannonEntropy, 
-  calculateFileHash 
+  calculateFileHash,
+  calculateHMAC,
+  derivePBKDF2Key
 } from "./lib/hash";
 
 // Define the algorithms metadata
@@ -339,6 +341,72 @@ export default function Home() {
     setFileVerifyResult(actual === expected);
   };
 
+  // ----------------------------------------------------
+  // TAB 5: HMAC STATE & HANDLERS
+  // ----------------------------------------------------
+  const [hmacInput, setHmacInput] = useState("");
+  const [hmacKey, setHmacKey] = useState("");
+  const [hmacAlgo, setHmacAlgo] = useState("SHA-256");
+  const [hmacEncoding, setHmacEncoding] = useState("hex");
+  const [hmacKeyIsHex, setHmacKeyIsHex] = useState(false);
+  const [showHmacKey, setShowHmacKey] = useState(false);
+  const [hmacTime, setHmacTime] = useState("");
+  const [hmacSignature, setHmacSignature] = useState("");
+
+  const runHMAC = () => {
+    if (!hmacInput || !hmacKey) {
+      setHmacSignature("");
+      return;
+    }
+    const t0 = performance.now();
+    try {
+      const sig = calculateHMAC(hmacInput, hmacKey, hmacAlgo, hmacKeyIsHex, hmacEncoding);
+      setHmacSignature(sig);
+      const ms = (performance.now() - t0).toFixed(2);
+      setHmacTime(`${ms}ms`);
+    } catch (err) {
+      console.error(err);
+      setHmacSignature("Error generating HMAC. Ensure Hex key is valid.");
+    }
+  };
+
+  useEffect(() => {
+    runHMAC();
+  }, [hmacInput, hmacKey, hmacAlgo, hmacEncoding, hmacKeyIsHex]);
+
+  // ----------------------------------------------------
+  // TAB 6: PBKDF2 STATE & HANDLERS
+  // ----------------------------------------------------
+  const [kdfPassphrase, setKdfPassphrase] = useState("");
+  const [kdfSalt, setKdfSalt] = useState("");
+  const [kdfIterations, setKdfIterations] = useState(100000);
+  const [kdfKeySize, setKdfKeySize] = useState(256);
+  const [kdfAlgo, setKdfAlgo] = useState("SHA-256");
+  const [showKdfPassphrase, setShowKdfPassphrase] = useState(false);
+  const [kdfDerivedKey, setKdfDerivedKey] = useState("");
+  const [kdfTime, setKdfTime] = useState("");
+
+  const runKDF = () => {
+    if (!kdfPassphrase || !kdfSalt) {
+      setKdfDerivedKey("");
+      return;
+    }
+    const t0 = performance.now();
+    try {
+      const key = derivePBKDF2Key(kdfPassphrase, kdfSalt, kdfIterations, kdfKeySize, kdfAlgo);
+      setKdfDerivedKey(key);
+      const ms = (performance.now() - t0).toFixed(1);
+      setKdfTime(`${ms}ms`);
+    } catch (err) {
+      console.error(err);
+      setKdfDerivedKey("Error deriving PBKDF2 key.");
+    }
+  };
+
+  useEffect(() => {
+    runKDF();
+  }, [kdfPassphrase, kdfSalt, kdfIterations, kdfKeySize, kdfAlgo]);
+
   return (
     <div className="flex flex-col min-h-screen bg-bg-darker text-slate-100 font-sans selection:bg-neon-green selection:text-bg-darker">
       
@@ -382,6 +450,8 @@ export default function Home() {
             {[
               { id: "home", label: "Dashboard Home", icon: "⌂" },
               { id: "gen", label: "Hash Generator", icon: "#" },
+              { id: "hmac", label: "HMAC Signer", icon: "🔑" },
+              { id: "kdf", label: "Key Derivation", icon: "⚙" },
               { id: "cmp", label: "Compare / Verify", icon: "≡" },
               { id: "pw", label: "Password Strength", icon: "🛡" },
               { id: "file", label: "File Cryptography", icon: "◫" },
@@ -418,6 +488,8 @@ export default function Home() {
             {[
               { id: "home", label: "Home" },
               { id: "gen", label: "Generate" },
+              { id: "hmac", label: "HMAC" },
+              { id: "kdf", label: "PBKDF2" },
               { id: "cmp", label: "Compare" },
               { id: "pw", label: "Passwords" },
               { id: "file", label: "Files" },
@@ -456,13 +528,15 @@ export default function Home() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-4">
                   {[
                     { id: "gen", title: "Hash Generator", icon: "🔐", desc: "MD5, SHA-1, SHA-2, SHA-3", color: "hover:border-neon-green/50" },
+                    { id: "hmac", title: "HMAC Signer", icon: "🔑", desc: "Keyed hash signatures", color: "hover:border-neon-green/50" },
+                    { id: "kdf", title: "Key Derivation", icon: "⚙", desc: "PBKDF2 keys", color: "hover:border-neon-blue/50" },
                     { id: "cmp", title: "Compare / Verify", icon: "🔍", desc: "Dual checksum matches", color: "hover:border-neon-blue/50" },
                     { id: "pw", title: "Password Strength", icon: "🛡", desc: "Entropy & GPU benchmarks", color: "hover:border-neon-purple/50" },
-                    { id: "file", title: "File Hashing", icon: "📁", desc: "Hybrid web-crypto signatures", color: "hover:border-neon-cyan/50" },
-                    { id: "info", title: "Algorithm Library", icon: "📖", desc: "Standard references & advice", color: "hover:border-neon-amber/50" }
+                    { id: "file", title: "File Hashing", icon: "📁", desc: "Web-crypto signatures", color: "hover:border-neon-cyan/50" },
+                    { id: "info", title: "Algorithm Library", icon: "📖", desc: "Standard references", color: "hover:border-neon-amber/50" }
                   ].map(card => (
                     <button
                       key={card.id}
@@ -637,6 +711,352 @@ export default function Home() {
                     Enter text configuration details above to trigger instant compiler hashing outputs.
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* PANEL: HMAC SIGNER */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === "hmac" && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-bg-card/40 border border-border-color rounded-2xl p-6 backdrop-blur-md">
+                  <div className="flex items-center gap-2 mb-4 font-mono text-xs font-bold text-neon-green tracking-wider uppercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-neon-green" />
+                    HMAC Input Configuration
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs uppercase font-mono text-text-dim mb-1">Message Payload (Text)</label>
+                      <textarea
+                        value={hmacInput}
+                        onChange={(e) => setHmacInput(e.target.value)}
+                        placeholder="Enter the payload message to sign..."
+                        rows={4}
+                        className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-green focus:outline-none p-3 rounded-xl font-mono text-sm transition-colors resize-y"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Secret Cryptographic Key</label>
+                        <div className="flex gap-2">
+                          <input
+                            type={showHmacKey ? "text" : "password"}
+                            value={hmacKey}
+                            onChange={(e) => setHmacKey(e.target.value)}
+                            placeholder="Enter HMAC key..."
+                            className="flex-1 bg-bg-darker/60 border border-border-color focus:border-neon-green focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                          />
+                          <button
+                            onClick={() => setShowHmacKey(!showHmacKey)}
+                            className="px-3 border border-border-color hover:border-neon-green font-mono text-xs rounded-lg text-text-muted hover:text-slate-100 transition-colors"
+                          >
+                            {showHmacKey ? "Hide" : "Show"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Key Format Interpretation</label>
+                        <div className="flex gap-4 py-2 font-mono text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer text-text-muted hover:text-slate-200">
+                            <input
+                              type="radio"
+                              checked={!hmacKeyIsHex}
+                              onChange={() => setHmacKeyIsHex(false)}
+                              className="accent-neon-green"
+                            />
+                            UTF-8 Plaintext
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer text-text-muted hover:text-slate-200">
+                            <input
+                              type="radio"
+                              checked={hmacKeyIsHex}
+                              onChange={() => setHmacKeyIsHex(true)}
+                              className="accent-neon-green"
+                            />
+                            Hexadecimal String
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Sign Hashing Engine</label>
+                        <select
+                          value={hmacAlgo}
+                          onChange={(e) => setHmacAlgo(e.target.value)}
+                          className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-green focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                        >
+                          <option>SHA-256</option>
+                          <option>SHA-512</option>
+                          <option>SHA-384</option>
+                          <option>SHA-1</option>
+                          <option>MD5</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Output Signature Encoding</label>
+                        <select
+                          value={hmacEncoding}
+                          onChange={(e) => setHmacEncoding(e.target.value)}
+                          className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-green focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                        >
+                          <option value="hex">Hexadecimal (lowercase)</option>
+                          <option value="up">HEX UPPERCASE</option>
+                          <option value="b64">Base64 Signature</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        onClick={() => { setHmacInput(""); setHmacKey(""); }}
+                        className="px-4 py-2 bg-bg-darker border border-border-color hover:border-red-500/40 text-text-muted hover:text-red-400 font-mono text-xs rounded-lg transition-all"
+                      >
+                        Reset fields
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {hmacInput && hmacKey && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-green">{hmacInput.length}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Msg Characters</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-blue">{hmacKey.length}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Key Length</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-amber">{hmacAlgo}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">PR Hash Engine</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-slate-100">{hmacTime}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Sign Delay</div>
+                    </div>
+                  </div>
+                )}
+
+                {hmacSignature ? (
+                  <div className="bg-bg-card/30 border border-border-color rounded-xl p-4 transition-all duration-150">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-slate-100">
+                          HMAC-{hmacAlgo} Signature
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mono-output p-3 rounded-lg text-xs leading-relaxed break-all select-all selection:bg-neon-green/30 selection:text-white">
+                      {hmacSignature}
+                    </div>
+
+                    <div className="flex items-center justify-between mt-3 text-[10px] font-mono">
+                      <span className="text-text-dim italic">
+                        Provides message authenticity and integrity check.
+                      </span>
+                      <button
+                        onClick={() => copyToClipboard(hmacSignature, "hmac-sig")}
+                        className={`px-3 py-1 rounded border transition-all ${
+                          copiedStates["hmac-sig"]
+                            ? "bg-neon-green/10 text-neon-green border-neon-green/30"
+                            : "bg-bg-dark border-border-color hover:border-neon-green text-text-muted hover:text-neon-green"
+                        }`}
+                      >
+                        {copiedStates["hmac-sig"] ? "Copied ✓" : "Copy Signature"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-16 border border-dashed border-border-color rounded-2xl text-text-dim font-mono text-sm">
+                    Enter message payload and a cryptographic key to compile your HMAC signature.
+                  </div>
+                )}
+
+                <div className="p-4 bg-neon-blue/5 border border-neon-blue/20 rounded-xl text-xs text-neon-blue font-mono flex items-start gap-3">
+                  <span className="text-lg">⚙</span>
+                  <p className="leading-relaxed">
+                    <strong>HMAC Concept:</strong> A Hash-based Message Authentication Code uses a secret key combined with a hash algorithm to verify both data integrity and authenticity. It prevents length-extension attacks that bare hash functions are vulnerable to.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ---------------------------------------------------- */}
+            {/* PANEL: KEY DERIVATION (PBKDF2) */}
+            {/* ---------------------------------------------------- */}
+            {activeTab === "kdf" && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-bg-card/40 border border-border-color rounded-2xl p-6 backdrop-blur-md">
+                  <div className="flex items-center gap-2 mb-4 font-mono text-xs font-bold text-neon-blue tracking-wider uppercase">
+                    <span className="w-1.5 h-1.5 rounded-full bg-neon-blue" />
+                    PBKDF2 Key Derivation Configuration
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs uppercase font-mono text-text-dim mb-1">Passphrase / Master Password</label>
+                      <div className="flex gap-2">
+                        <input
+                          type={showKdfPassphrase ? "text" : "password"}
+                          value={kdfPassphrase}
+                          onChange={(e) => setKdfPassphrase(e.target.value)}
+                          placeholder="Enter strong passphrase..."
+                          className="flex-1 bg-bg-darker/60 border border-border-color focus:border-neon-blue focus:outline-none px-3 py-2.5 rounded-lg font-mono text-sm transition-colors"
+                        />
+                        <button
+                          onClick={() => setShowKdfPassphrase(!showKdfPassphrase)}
+                          className="px-3 border border-border-color hover:border-neon-blue font-mono text-xs rounded-lg text-text-muted hover:text-slate-100 transition-colors"
+                        >
+                          {showKdfPassphrase ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Salt Suffix</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={kdfSalt}
+                            onChange={(e) => setKdfSalt(e.target.value)}
+                            placeholder="Unique salt (e.g. email or random)..."
+                            className="flex-1 bg-bg-darker/60 border border-border-color focus:border-neon-blue focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                          />
+                          <button
+                            onClick={() => {
+                              const arr = new Uint8Array(12);
+                              window.crypto.getRandomValues(arr);
+                              setKdfSalt(Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join(''));
+                            }}
+                            className="px-3 border border-border-color hover:border-neon-blue font-mono text-xs rounded-lg text-text-muted hover:text-slate-100 transition-colors"
+                          >
+                            Generate Salt
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Iteration Count</label>
+                        <input
+                          type="number"
+                          value={kdfIterations}
+                          onChange={(e) => setKdfIterations(Math.max(1, parseInt(e.target.value) || 1))}
+                          className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-blue focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Pseudorandom Function (PRF)</label>
+                        <select
+                          value={kdfAlgo}
+                          onChange={(e) => setKdfAlgo(e.target.value)}
+                          className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-blue focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                        >
+                          <option>SHA-256</option>
+                          <option>SHA-512</option>
+                          <option>SHA-1</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-mono text-text-dim mb-1">Derived Key Size</label>
+                        <select
+                          value={kdfKeySize}
+                          onChange={(e) => setKdfKeySize(parseInt(e.target.value))}
+                          className="w-full bg-bg-darker/60 border border-border-color focus:border-neon-blue focus:outline-none px-3 py-2 rounded-lg font-mono text-sm transition-colors"
+                        >
+                          <option value={128}>128 bits (AES-128)</option>
+                          <option value={256}>256 bits (AES-256 / recommended)</option>
+                          <option value={512}>512 bits</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        onClick={() => { setKdfPassphrase(""); setKdfSalt(""); setKdfIterations(100000); }}
+                        className="px-4 py-2 bg-bg-darker border border-border-color hover:border-red-500/40 text-text-muted hover:text-red-400 font-mono text-xs rounded-lg transition-all"
+                      >
+                        Reset fields
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {kdfPassphrase && kdfSalt && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-blue">{kdfKeySize} bits</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Derived Key Size</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-purple">{kdfIterations.toLocaleString()}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Iterations</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-neon-amber">{kdfAlgo}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Underlying PRF</div>
+                    </div>
+                    <div className="bg-bg-card/20 border border-border-color/60 rounded-xl p-4 text-center">
+                      <div className="font-mono text-lg font-bold text-slate-100">{kdfTime}</div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-text-dim mt-1">Derive delay</div>
+                    </div>
+                  </div>
+                )}
+
+                {kdfDerivedKey ? (
+                  <div className="bg-bg-card/30 border border-border-color rounded-xl p-4 transition-all duration-150">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-slate-100">
+                          Derived Derived Key (Hexadecimal)
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mono-output p-3 rounded-lg text-xs leading-relaxed break-all select-all selection:bg-neon-blue/30 selection:text-white">
+                      {kdfDerivedKey}
+                    </div>
+
+                    <div className="flex items-center justify-between mt-3 text-[10px] font-mono">
+                      <span className="text-text-dim italic">
+                        PBKDF2 derived keys are suitable for password encryption and key exchange.
+                      </span>
+                      <button
+                        onClick={() => copyToClipboard(kdfDerivedKey, "kdf-key")}
+                        className={`px-3 py-1 rounded border transition-all ${
+                          copiedStates["kdf-key"]
+                            ? "bg-neon-blue/10 text-neon-blue border-neon-blue/30"
+                            : "bg-bg-dark border-border-color hover:border-neon-blue text-text-muted hover:text-neon-blue"
+                        }`}
+                      >
+                        {copiedStates["kdf-key"] ? "Copied ✓" : "Copy Key"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-16 border border-dashed border-border-color rounded-2xl text-text-dim font-mono text-sm">
+                    Enter passphrase and salt to derive a cryptographic key using slow PBKDF2 function.
+                  </div>
+                )}
+
+                <div className="p-4 bg-neon-amber/5 border border-neon-amber/20 rounded-xl text-xs text-neon-amber font-mono flex items-start gap-3">
+                  <span className="text-lg">⚠️</span>
+                  <p className="leading-relaxed">
+                    <strong>Slow Hashing Recommendation:</strong> PBKDF2 makes password brute-forcing computationally expensive by running the hashing function repeatedly (iterations). Modern standards recommend at least 100,000 iterations for SHA-256.
+                  </p>
+                </div>
               </div>
             )}
 

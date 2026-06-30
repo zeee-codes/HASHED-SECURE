@@ -124,3 +124,82 @@ export async function calculateFileHash(
   
   return hash.toString(CryptoJS.enc.Hex);
 }
+
+/**
+ * Calculates HMAC signature for a message using a key, algorithm, and encoding format.
+ */
+export function calculateHMAC(
+  message: string,
+  key: string,
+  algorithm: string,
+  keyIsHex: boolean = false,
+  encoding: string = 'hex'
+): string {
+  const parsedKey = keyIsHex ? CryptoJS.enc.Hex.parse(key) : key;
+  let hmac;
+
+  switch (algorithm.toUpperCase()) {
+    case 'MD5':
+      hmac = CryptoJS.HmacMD5(message, parsedKey);
+      break;
+    case 'SHA-1':
+      hmac = CryptoJS.HmacSHA1(message, parsedKey);
+      break;
+    case 'SHA-256':
+      hmac = CryptoJS.HmacSHA256(message, parsedKey);
+      break;
+    case 'SHA-384':
+      hmac = CryptoJS.HmacSHA384(message, parsedKey);
+      break;
+    case 'SHA-512':
+      hmac = CryptoJS.HmacSHA512(message, parsedKey);
+      break;
+    default:
+      hmac = CryptoJS.HmacSHA256(message, parsedKey);
+  }
+
+  if (encoding === 'b64') {
+    return hmac.toString(CryptoJS.enc.Base64);
+  }
+  if (encoding === 'up') {
+    return hmac.toString(CryptoJS.enc.Hex).toUpperCase();
+  }
+  return hmac.toString(CryptoJS.enc.Hex);
+}
+
+/**
+ * Derives a cryptographic key from a passphrase and salt using PBKDF2.
+ */
+export function derivePBKDF2Key(
+  passphrase: string,
+  salt: string,
+  iterations: number,
+  keySizeBits: number,
+  algorithm: string
+): string {
+  const keySizeWords = keySizeBits / 32;
+  let hasher = CryptoJS.algo.SHA256;
+
+  switch (algorithm.toUpperCase()) {
+    case 'SHA-1':
+      hasher = CryptoJS.algo.SHA1;
+      break;
+    case 'SHA-256':
+      hasher = CryptoJS.algo.SHA256;
+      break;
+    case 'SHA-512':
+      hasher = CryptoJS.algo.SHA512;
+      break;
+    default:
+      hasher = CryptoJS.algo.SHA256;
+  }
+
+  const derivedKey = CryptoJS.PBKDF2(passphrase, salt, {
+    keySize: keySizeWords,
+    iterations: iterations,
+    hasher: hasher
+  });
+
+  return derivedKey.toString(CryptoJS.enc.Hex);
+}
+
